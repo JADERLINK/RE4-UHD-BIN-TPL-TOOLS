@@ -4,7 +4,7 @@ namespace SHARED_TOOLS
 {
     public static class Shared
     {
-        private const string VERSION = "V.1.4.2 (2025-10-18)";
+        private const string VERSION = "V.1.4.3 (2026-12-30)";
 
         public static string HeaderText()
         {

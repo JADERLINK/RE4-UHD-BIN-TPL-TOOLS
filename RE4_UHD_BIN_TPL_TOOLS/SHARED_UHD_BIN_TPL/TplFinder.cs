@@ -9,15 +9,18 @@ namespace SHARED_UHD_BIN_TPL
     /// 1) TPL with the same name as the BIN.
     /// 2) Otherwise the TPL is the BIN number + 1 (keeping the digit count):
     ///    0003.BIN -> 0004.TPL | 3.BIN -> 4.TPL | R100_027.BIN -> R100_028.TPL | Em20_27.BIN -> Em20_28.TPL
+    /// 3) also try the TPL.TPL file
     /// Case-insensitive.
+    /// Idea by github.com/YEMENI-modder
     /// </summary>
     internal static class TplFinder
     {
         private static readonly Regex OnlyNumber = new Regex(@"^(\d+)$", RegexOptions.Compiled);
         private static readonly Regex PrefixNumber = new Regex(@"^(.+_)(\d+)$", RegexOptions.Compiled);
 
-        public static string Find(string directory, string binBaseName, out string foundFileName)
+        public static string Find(string directory, string binBaseName, out string foundFileName, out bool tplNameUseNextID)
         {
+            tplNameUseNextID = false;
             foundFileName = null;
 
             // 1) same name
@@ -35,9 +38,18 @@ namespace SHARED_UHD_BIN_TPL
                 path = FindIgnoreCase(directory, nextName + ".TPL");
                 if (path != null)
                 {
+                    tplNameUseNextID = true;
                     foundFileName = Path.GetFileName(path);
                     return path;
                 }
+            }
+
+            // 3) TPL.TPL
+            path = FindIgnoreCase(directory, "TPL.TPL");
+            if (path != null)
+            {
+                foundFileName = Path.GetFileName(path);
+                return path;
             }
 
             return null;
@@ -83,7 +95,7 @@ namespace SHARED_UHD_BIN_TPL
 
             try
             {
-                foreach (string file in Directory.EnumerateFiles(directory))
+                foreach (string file in Directory.EnumerateFiles(directory, $"{fileName}.*", SearchOption.TopDirectoryOnly))
                 {
                     if (string.Equals(Path.GetFileName(file), fileName, StringComparison.OrdinalIgnoreCase))
                     {
@@ -94,6 +106,17 @@ namespace SHARED_UHD_BIN_TPL
             catch (Exception) { }
 
             return null;
+        }
+
+        public static string GetTplBaseName(bool tplNameUseNextID, string binBaseName)
+        {
+            if (tplNameUseNextID)
+            {
+                string nextName = GetNextName(binBaseName);
+                if (nextName != null) { return nextName; }
+            }
+
+            return binBaseName;
         }
     }
 }

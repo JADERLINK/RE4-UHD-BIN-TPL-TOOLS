@@ -66,6 +66,11 @@ namespace SHARED_UHD_BIN_TPL
             string baseDirectory = fileInfo1.DirectoryName;
             string baseName = Path.GetFileNameWithoutExtension(fileInfo1.Name);
 
+            // path do TPL e se o nome do tpl é o proximo
+            string tplFilePath = null;
+            bool TplUseNextName = false;
+            string idxuhdtplFilePath = null; 
+
             //stream
             Stream binFile = null;
             Stream tplFile = null;
@@ -89,7 +94,7 @@ namespace SHARED_UHD_BIN_TPL
                 mtlFile?.Close();
             };
 
-            // verifica arquivos e posibiliades
+            // verifica arquivos e posibilidades
 
             // arquivo 1
             switch (file1Extension)
@@ -99,6 +104,7 @@ namespace SHARED_UHD_BIN_TPL
                     break;
                 case ".TPL":
                     tplFile = fileInfo1.OpenRead();
+                    tplFilePath = fileInfo1.FullName;
                     break;
                 case ".OBJ":
                     objFile = fileInfo1.OpenRead();
@@ -114,6 +120,7 @@ namespace SHARED_UHD_BIN_TPL
                     break;
                 case ".IDXUHDTPL":
                     idxuhdtplFile = fileInfo1.OpenRead();
+                    idxuhdtplFilePath = fileInfo1.FullName;
                     break;
                 case ".IDXMATERIAL":
                     idxmaterialFile = fileInfo1.OpenRead();
@@ -151,6 +158,7 @@ namespace SHARED_UHD_BIN_TPL
                         else if (tplFile == null)
                         {
                             tplFile = fileInfo2.OpenRead();
+                            tplFilePath = fileInfo2.FullName;
                         }
                         else
                         {
@@ -175,6 +183,7 @@ namespace SHARED_UHD_BIN_TPL
                         if (idxuhdtplFile == null)
                         {
                             idxuhdtplFile = fileInfo2.OpenRead();
+                            idxuhdtplFilePath = fileInfo2.FullName;
                         }
                         else
                         {
@@ -255,19 +264,20 @@ namespace SHARED_UHD_BIN_TPL
             switch (file1Extension)
             {
                 case ".BIN":
-                    // tenta caregar um tpl de mesmo nome, caso não tenha sido declarado um
-                    // se não tiver fica sem mesmo.
+                    // tenta caregar um tpl, caso não tenha sido declarado um
+                    // se não tiver, fica sem mesmo.
                     if (tplFile == null && idxuhdtplFile == null)
                     {
-                        string foundTplPath = TplFinder.Find(baseDirectory, baseName, out string foundTplName);
+                        string foundTplPath = TplFinder.Find(baseDirectory, baseName, out string foundTplName, out TplUseNextName);
                         if (foundTplPath != null)
                         {
                             Console.WriteLine("Load File: " + foundTplName);
                             tplFile = new FileInfo(foundTplPath).OpenRead();
+                            tplFilePath = foundTplPath;
                         }
                         else
                         {
-                            Console.WriteLine("There is no TPL for the file: " + fileInfo1.Name + " (the MTL will not be created)");
+                            Console.WriteLine($"There is no TPL for the file: {fileInfo1.Name} (the MTL will not be created)");
                         }
                     }
                     break;
@@ -338,6 +348,7 @@ namespace SHARED_UHD_BIN_TPL
 
             if (binFile != null) //.BIN
             {
+                Console.WriteLine("Decoding BIN");
                 uhdBIN = EXTRACT.UhdBinDecoder.Decoder(binFile, 0, out _, isPS4NS, endianness);
                 material = ALL.IdxMaterialParser.Parser(uhdBIN);
                 Morph = EXTRACT.MorphBinDecoder.Decoder(binFile, 0, uhdBIN.Header, endianness);
@@ -346,6 +357,7 @@ namespace SHARED_UHD_BIN_TPL
 
             if (tplFile != null) //.TPL
             {
+                Console.WriteLine("Decoding TPL");
                 uhdTPL = EXTRACT.UhdTplDecoder.Decoder(tplFile, 0, out _, isPS4NS, endianness);
                 tplFile.Close();
             }
@@ -366,6 +378,7 @@ namespace SHARED_UHD_BIN_TPL
 
             if (idxuuBinFile != null) //.IDXUUBIN
             {
+                Console.WriteLine("Loading IDXUUBIN");
                 idxbin = REPACK.IdxUuBinLoad.Load(idxuuBinFile);
                 idxuuBinFile.Close();
             }
@@ -377,10 +390,17 @@ namespace SHARED_UHD_BIN_TPL
                 // o mtlFile é fechado no metodo acima.
             }
 
-            // cria arquivos
+            // arruma nome do TPL no repack
+            string repackTplBaseName = 
+                idxuhdtplFilePath != null ? Path.GetFileNameWithoutExtension(idxuhdtplFilePath):
+                tplFilePath != null ? Path.GetFileNameWithoutExtension(tplFilePath) :
+                TplFinder.GetTplBaseName(idxbin?.TplUseNextName ?? false, baseName);
 
+            // cria arquivos
             if (file1Extension == ".IDXUUBIN") // repack sem modelo 3d
             {
+                Console.WriteLine("Repacking with the IDXUUBIN file");
+
                 material = new SHARED_TOOLS.ALL.IdxMaterial();
                 material.MaterialDic = new Dictionary<string, SHARED_TOOLS.ALL.MaterialPart>();
 
@@ -400,12 +420,13 @@ namespace SHARED_UHD_BIN_TPL
             {
                 EXTRACT.OutputFiles.CreateSMD(uhdBIN, baseDirectory, baseName);
                 EXTRACT.OutputFiles.CreateOBJ(uhdBIN, baseDirectory, baseName);
-                EXTRACT.OutputFiles.CreateIdxBin(uhdBIN, baseDirectory, baseName);
+                EXTRACT.OutputFiles.CreateIdxBin(uhdBIN, baseDirectory, baseName, TplUseNextName);
                 EXTRACT.OutputMaterial.CreateIdxMaterial(material, baseDirectory, baseName);
 
                 if (tplFile != null) // cria somente um arquivo .idxuhdtpl somente se a origem for .tpl
                 {
-                    EXTRACT.OutputMaterial.CreateIdxUhdTpl(uhdTPL, baseDirectory, baseName);
+                    string _tplBaseName = Path.GetFileNameWithoutExtension(tplFilePath);
+                    EXTRACT.OutputMaterial.CreateIdxUhdTpl(uhdTPL, baseDirectory, _tplBaseName);
                 }
                 if (uhdTPL != null) // caso tiver o conteudo de .tpl/.idxuhdtpl, é criado o .mtl
                 {
@@ -417,11 +438,13 @@ namespace SHARED_UHD_BIN_TPL
             }
             else if (file1Extension == ".OBJ") //repack with obj
             {
+                Console.WriteLine("Repacking with the OBJ file");
+
                 if (idxMtl != null)
                 {
                     new REPACK.MtlConverter(baseDirectory).Convert(idxMtl, ref uhdTPL, out material);
 
-                    EXTRACT.OutputMaterial.CreateIdxUhdTpl(uhdTPL, baseDirectory, baseName + ".Repack");
+                    EXTRACT.OutputMaterial.CreateIdxUhdTpl(uhdTPL, baseDirectory, repackTplBaseName + ".Repack");
                     EXTRACT.OutputMaterial.CreateIdxMaterial(material, baseDirectory, baseName + ".Repack");
                 }
 
@@ -457,20 +480,22 @@ namespace SHARED_UHD_BIN_TPL
 
                 if (uhdTPL != null)
                 {
-                    Console.WriteLine("Creating file: " + baseName + ".TPL");
-                    string tplFilePath = Path.Combine(baseDirectory, baseName + ".TPL");
-                    Stream tplstream = File.Open(tplFilePath, FileMode.Create);
+                    Console.WriteLine("Creating file: " + repackTplBaseName + ".TPL");
+                    string _tplFilePath = Path.Combine(baseDirectory, repackTplBaseName + ".TPL");
+                    Stream tplstream = File.Open(_tplFilePath, FileMode.Create);
                     REPACK.TPLmakeFile.MakeFile(uhdTPL, tplstream, 0, out _, isPS4NS, endianness);
                     tplstream.Close();
                 }
             }
             else if (file1Extension == ".SMD") //repack with smd
             {
+                Console.WriteLine("Repacking with the SMD file");
+
                 if (idxMtl != null)
                 {
                     new REPACK.MtlConverter(baseDirectory).Convert(idxMtl, ref uhdTPL, out material);
 
-                    EXTRACT.OutputMaterial.CreateIdxUhdTpl(uhdTPL, baseDirectory, baseName + ".Repack");
+                    EXTRACT.OutputMaterial.CreateIdxUhdTpl(uhdTPL, baseDirectory, repackTplBaseName + ".Repack");
                     EXTRACT.OutputMaterial.CreateIdxMaterial(material, baseDirectory, baseName + ".Repack");
                 }
 
@@ -516,9 +541,9 @@ namespace SHARED_UHD_BIN_TPL
 
                 if (uhdTPL != null)
                 {
-                    Console.WriteLine("Creating file: " + baseName + ".TPL");
-                    string tplFilePath = Path.Combine(baseDirectory, baseName + ".TPL");
-                    Stream tplstream = File.Open(tplFilePath, FileMode.Create);
+                    Console.WriteLine("Creating file: " + repackTplBaseName + ".TPL");
+                    string _tplFilePath = Path.Combine(baseDirectory, repackTplBaseName + ".TPL");
+                    Stream tplstream = File.Open(_tplFilePath, FileMode.Create);
                     REPACK.TPLmakeFile.MakeFile(uhdTPL, tplstream, 0, out _, isPS4NS, endianness);
                     tplstream.Close();
                 }
@@ -530,8 +555,8 @@ namespace SHARED_UHD_BIN_TPL
             }
             else if (file1Extension == ".IDXUHDTPL" && file2Extension == null) // faz repack do arquivo .idxuhdtpl
             {
-                string tplFilePath = Path.Combine(baseDirectory, baseName + ".TPL");
-                Stream stream = File.Open(tplFilePath, FileMode.Create);
+                string _tplFilePath = Path.Combine(baseDirectory, baseName + ".TPL");
+                Stream stream = File.Open(_tplFilePath, FileMode.Create);
                 REPACK.TPLmakeFile.MakeFile(uhdTPL, stream, 0, out _, isPS4NS, endianness);
                 stream.Close();
             }

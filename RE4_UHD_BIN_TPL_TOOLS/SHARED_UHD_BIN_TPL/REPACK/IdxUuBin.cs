@@ -19,6 +19,7 @@ namespace SHARED_UHD_BIN_TPL.REPACK
         public bool EnableBonepairTag;
         public bool EnableAdjacentBoneTag;
         public bool UseVertexColor;
+        public bool TplUseNextName;
     }
 
     public static class IdxUuBinLoad
@@ -112,6 +113,7 @@ namespace SHARED_UHD_BIN_TPL.REPACK
                      || Utils.SetBoolean(ref line, "ENABLEADJACENTBONETAG", ref idx.EnableAdjacentBoneTag)
                      || Utils.SetBoolean(ref line, "ENABLEBONEPAIRTAG", ref idx.EnableBonepairTag)
                      || Utils.SetBoolean(ref line, "USEVERTEXCOLOR", ref idx.UseVertexColor)
+                     || Utils.SetBoolean(ref line, "TPLUSENEXTNAME", ref idx.TplUseNextName)
                         ;
                 }
             
