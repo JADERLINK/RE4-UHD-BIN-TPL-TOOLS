@@ -227,9 +227,8 @@ namespace SHARED_UHD_BIN_TPL.EXTRACT
             obj.Close();
         }
 
-        public static void CreateIdxBin(UhdBIN uhdbin, string baseDirectory, string baseFileName) 
+        public static void CreateIdxBin(UhdBIN uhdbin, string baseDirectory, string baseFileName, bool tplUseNextName)
         {
-
             var idx = new FileInfo(Path.Combine(baseDirectory, baseFileName + ".idxuubin")).CreateText();
             idx.WriteLine(SHARED_TOOLS.Shared.HeaderText());
             idx.WriteLine();
@@ -241,6 +240,7 @@ namespace SHARED_UHD_BIN_TPL.EXTRACT
             idx.WriteLine("EnableBonepairTag:" + uhdbin.Header.ReturnsHasEnableBonepairTag());
             idx.WriteLine("UseVertexColor:False");
             idx.WriteLine("ObjFileUseBone:" + uhdbin.Bones.Min(x => x.BoneID).ToString());
+            if (tplUseNextName) { idx.WriteLine("TplUseNextName:True"); }
 
             idx.WriteLine();
             idx.WriteLine();

@@ -1,6 +1,8 @@
 # RE4-UHD-BIN-TPL-TOOLS
 Extract and repack BIN/TPL files for RE4 OG UHD/PS4/NS/X360/PS3;
 
+---
+
 **Translate from Portuguese Brazil**
 
 Programa destinado a extrair e reempacotar os arquivos BIN/TPL do RE4 OG UHD/PS4/NS/X360/PS3;
@@ -9,6 +11,41 @@ Programa destinado a extrair e reempacotar os arquivos BIN/TPL do RE4 OG UHD/PS4
 <br>Nota3: A versão de UHD é um executável, a versão de PS4/NS é outro executável, e a versão de X360/PS3 também é outro executável;
 
 ## Updates
+
+**Update: V.1.4.3**
+<br>The pull request from YEMENI-modder has been implemented, along with some improvements; further details are provided below:
+
+This update improves how the tools locate the `.TPL` file associated with a `.BIN` file during extraction (the `.mtl` file is created using data from both the BIN and TPL files).
+Additionally, building on an idea from YEMENI, I’ve added a feature so that when performing a repack, the `.TPL` filename is set to the original name plus 1.
+
+**The problem:** previously, when extracting a `.BIN`, the tool only looked for a `.TPL` with exactly the same name (`0003.BIN` -> `0003.TPL`). In the game files the TPL usually does not share the BIN's name; it is the next file after the BIN (`0003.BIN` -> `0004.TPL`). Because of this, no TPL was found and the `.mtl` was never created.
+
+**The fix:** the TPL lookup now follows these steps (case-insensitive, and the TPL must be in the same folder as the BIN):
+
+1. Look for a TPL with the **same name** as the BIN. If it exists, it is used (this keeps the old behavior).
+2. If it does not exist, look for the TPL with the **number + 1**, keeping the same number of digits:
+
+| BIN | TPL searched (fallback) |
+|---|---|
+| `0003.BIN` | `0004.TPL` |
+| `3.BIN` | `4.TPL` |
+| `R100_027.BIN` | `R100_028.TPL` |
+| `R100_27.BIN` | `R100_28.TPL` |
+| `Em20_27.BIN` | `Em20_28.TPL` |
+
+   Only the number at the end is incremented (for the `PREFIX_NUMBER` form, only the number after the last `_`); the prefix stays unchanged. If the number grows in length (`9` -> `10`, `099` -> `100`), the new length is used.
+
+3. If neither of the two conditions above is met, the system also searches for a file named `TPL.TPL`.
+4. If no TPL is found, the console prints `There is no TPL for the file: <name>` and the `.mtl` is not created (the rest of the extraction continues as before).
+
+Passing a TPL or IDXUHDTPL explicitly as the second parameter still has priority over this automatic search.
+
+**Change to the repack:**
+<br>If the file is extracted using the TPL filename with 1 added to it, the `idxuubin` file will contain the line `TplUseNextName:True`; when set to `true`, the TPL file will be created with a filename equal to the original filename plus 1.
+
+This update is compatible with files extracted since version 1.4.0;
+
+---
 
 **Update: V.1.4.2**
 <br> Melhorado a velocidade do repack, para modelos que têm mais de um material.
@@ -174,4 +211,4 @@ Encontra-se em "RE4_UHD_BIN_TPL_TOOLS/CjClutter.ObjLoader.Loader", código modif
 **At.te: JADERLINK**
 <br>Thanks to \"mariokart64n\" and \"CodeMan02Fr\"
 <br>Material information by \"Albert\"
-<br>2025-10-18
+<br>2026-12-30
